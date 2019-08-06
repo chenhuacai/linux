@@ -46,5 +46,6 @@ font_data_t *__font_data_alloc(unsigned int size, gfp_t flags);
 #define TER16x32_IDX	11
 #define FONT6x8_IDX	12
 #define TER10x18_IDX	13
+#define UTF8x16_IDX	14
 
 #endif
