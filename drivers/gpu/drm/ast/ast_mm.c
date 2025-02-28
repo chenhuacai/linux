@@ -28,6 +28,7 @@
 
 #include <linux/pci.h>
 
+#include <drm/drm_gem_vram_helper.h>
 #include <drm/drm_managed.h>
 #include <drm/drm_print.h>
 
@@ -74,35 +75,34 @@ int ast_mm_init(struct ast_device *ast)
 {
 	struct drm_device *dev = &ast->base;
 	struct pci_dev *pdev = to_pci_dev(dev->dev);
-#if defined(CONFIG_DRM_AST_DISABLE_WRITECOMBINE)
-	resource_size_t base;
-	u32 vram_size;
-
-	base = pci_resource_start(pdev, 0);
-
-	vram_size = ast_get_vram_size(ast);
-
-	ast->vram = devm_ioremap(dev->dev, base, vram_size);
-	if (!ast->vram)
-		return -ENOMEM;
-#else
 	resource_size_t base, size;
 	u32 vram_size;
 
 	base = pci_resource_start(pdev, 0);
 	size = pci_resource_len(pdev, 0);
 
+	vram_size = ast_get_vram_size(ast);
+
+	if (!ast_shmem) {
+		drmm_vram_helper_init(dev, base, vram_size);
+		goto out;
+	}
+
+#if defined(CONFIG_DRM_AST_DISABLE_WRITECOMBINE)
+	ast->vram = devm_ioremap(dev->dev, base, vram_size);
+	if (!ast->vram)
+		return -ENOMEM;
+#else
 	/* Don't fail on errors, but performance might be reduced. */
 	devm_arch_io_reserve_memtype_wc(dev->dev, base, size);
 	devm_arch_phys_wc_add(dev->dev, base, size);
-
-	vram_size = ast_get_vram_size(ast);
 
 	ast->vram = devm_ioremap_wc(dev->dev, base, vram_size);
 	if (!ast->vram)
 		return -ENOMEM;
 #endif
 
+out:
 	ast->vram_base = base;
 	ast->vram_size = vram_size;
 
